@@ -1,54 +1,53 @@
-# Beyond Duration: scoring formulation and temporal sampling in video-based laparoscopic skill assessment
+# What video adds beyond time: code and per-recording predictions
 
-Code for the manuscript *"Beyond Duration: A Controlled Evaluation of Scoring
-Formulation and Temporal Sampling in Video-Based Laparoscopic Skill
-Assessment"* (M. A. Jamal and M. Nazarahari, University of Alberta; not yet
-published).
+Code for: Jamal MA, Najafi B, Nazarahari M. *What video adds beyond time: A
+duration-residual framework for automated skill assessment in laparoscopic
+training.* Not yet published.
+
+DOI of this record: to be added when release v1.0.0 is archived on Zenodo.
 
 The study predicts the expert global rating score (GRS) of laparoscopic
 training recordings from the LASANA (Laparoscopic Skill Analysis and Assessment)
-benchmark with a shared X3D-XS video backbone, and asks what the reported
-agreement actually reflects:
+benchmark with a shared X3D-XS video backbone, and measures what video adds once
+recording duration is accounted for. The primary tasks are Balloon Resection,
+Peg Transfer and Suture & Knot; Circle Cutting is reported separately. CCC is
+the concordance correlation coefficient on the test recordings, and brackets
+give 95% paired bootstrap intervals.
 
-- **Scoring formulation.** Direct Regression, Exemplar-Relative Regression and
-  Mean Fusion + Consistency, compared on Balloon Resection, Peg Transfer and
-  Suture & Knot. Exemplar-Relative matched Direct Regression (mean CCC 0.86
-  with full-video input).
-- **Temporal sampling.** Full-video versus fixed-count clip sampling;
-  fixed-count sampling lowered agreement (pooled CCC -0.067 Direct, -0.089
-  Exemplar-Relative).
-- **Recording duration.** Duration-only OLS baselines and video prediction of
-  their residuals. Video added value beyond duration on Balloon Resection
-  (CCC 0.82-0.83 vs 0.37), but not on Peg Transfer or Suture & Knot.
+- **Scoring formulation (full video).** Exemplar-Relative Regression showed no
+  consistent advantage over Direct Regression (mean CCC 0.85 and 0.84; pooled
+  difference +0.002 [-0.021, 0.020]). Mean Fusion + Consistency was slightly
+  higher than Direct Regression (mean CCC 0.87; pooled difference +0.017
+  [0.005, 0.032]).
+- **Temporal sampling.** Fixed-count clip sampling lowered agreement compared
+  with full-video sampling (pooled CCC difference -0.070 for Direct and -0.079
+  for Exemplar-Relative).
+- **Recording duration.** Adding video to a duration-only linear (OLS) baseline
+  raised CCC on Balloon Resection from 0.38 to 0.84 (Direct) and 0.83
+  (Exemplar-Relative). Gains were small and uncertain on Peg Transfer (0.78 to
+  0.80 and 0.79), and there was no measurable gain on Suture & Knot (0.95 for
+  all three).
 - **Cost.** 3.35 M parameters, about 98 GFLOPs per three-minute recording, and
   under seven seconds on a CPU for a ten-minute video.
 
-<p align="center">
-  <img src="assets/bland_altman.png" width="780" alt="Bland-Altman plots of Direct and Exemplar-Relative Regression on the four LASANA tasks">
-  <br>
-  <sub>Agreement between predicted and annotated GRS on the test recordings (Bland-Altman): Direct Regression (top) and Exemplar-Relative Regression (bottom), per task.</sub>
-</p>
-
-Until the paper is published, please contact the authors before reusing the
-code or results.
-
 ## Quick start
 
-1. **Environment.** Python 3.12, PyTorch 2.10 and CUDA 12.6; exact package
-   versions are pinned in `pyproject.toml`.
+1. **Environment.** Python 3.12, PyTorch 2.10 and CUDA 12.6. In a new Python
+   3.12 environment, from the repository folder:
 
    ```bash
-   conda env create -f environment.yml
-   conda activate lasana-osat
-   pip install -e .[dev,figures]
+   python -m pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cu126
+   python -m pip install --no-deps -e .
    ```
 
-   `fvcore` and `iopath` are required: PyTorch Hub loads the pretrained
-   PyTorchVideo X3D-XS model with them. The launchers also run from a plain
-   checkout (they add `src/` to the import path).
-2. **Data.** Point `--lasana-root` at the LASANA folder (layout under
-   [Data layout](#data-layout)). Optionally set the `LASANA_ROOT` environment
-   variable; the PowerShell run script and the dataset tests read it.
+   The main packages are also pinned in `pyproject.toml`, and `environment.yml`
+   creates an equivalent conda environment. PyTorch Hub downloads the
+   pretrained PyTorchVideo X3D-XS model on first use.
+2. **Data.** Download LASANA from <https://doi.org/10.25532/OPARA-1046>. No
+   LASANA videos are included here. Point `--lasana-root` at the LASANA folder
+   (layout under [Data layout](#data-layout)). Optionally set the `LASANA_ROOT`
+   environment variable; the PowerShell run script, the CPU benchmark and the
+   dataset tests read it.
 3. **Run an experiment** with one of the launchers:
 
 | Experiment | Launcher | Presets / methods | Paper sections |
@@ -63,13 +62,66 @@ code or results.
 4. **Results** are saved per run (see [Where results are saved](#where-results-are-saved));
    collect them into one Excel workbook with `scripts/compile_results.py`.
 5. **Interrupted run?** Repeat the same command. The default `--run-mode auto`
-   resumes from the last checkpoint; `--run-mode evaluate` re-scores the best
+   resumes from the last checkpoint (add `--run-mode auto` for the full-video
+   `direct` preset, which restarts by default); `--run-mode evaluate` re-scores the best
    checkpoint and `--run-mode restart` trains from scratch.
 
-A neural run trains for up to 200 epochs (about 3 min per epoch for fixed
-count on an RTX 4000 Ada) and stops after 15 validation checks without
-improvement. Run one experiment at a time per GPU. A watchdog restarts the
-training process if it makes no progress for 10 minutes.
+**Hardware.** Balloon Resection and Suture & Knot were trained on an NVIDIA
+GeForce RTX 4090, and Peg Transfer and Circle Cutting on an NVIDIA GeForce RTX
+4080-series GPU with 16 GB of memory. A neural run trains for up to 200 epochs
+(about one minute per epoch once the frames are cached) and stops after 15
+validation checks without improvement. Run one experiment at a time per GPU. A
+watchdog restarts the training process if it makes no progress for 10 minutes.
+
+## Reproducing the paper
+
+Run in this order. The commands are in the sections linked below.
+
+| Step | Script | Produces |
+|---|---|---|
+| 1. Extract frames and sample clips | No separate script: each training script fills its frame cache on first use | Frame caches |
+| 2. Fit the [duration-only baselines](#duration-only-baselines) | `scripts/run_duration_only.py` | Duration-only rows of Tables 3 and 5; Table B |
+| 3. Train the models (seeds 139, 358 and 605) | [`run_full_video.py`](#full-video), [`run_fixed_count.py`](#fixed-count), then [`run_duration_residual.py`](#duration-ols--visual-residual) | Checkpoints, predictions and metrics of every run |
+| 4. Collect the metrics | [`compile_results.py`](#where-results-are-saved) | Tables 3 and 5 |
+| 5. Paired bootstrap (seed 20260904, 10,000 resamples) | [`scripts/figures/`](#bootstrap-and-figures) | Table 4 |
+| 6. Draw Fig 2 and the Bland-Altman plots | [`scripts/figures/`](#bootstrap-and-figures) | Fig 2; Fig A and Table G |
+| 7. Operation counts and CPU timing | [`scripts/supplementary/`, `run_cpu_benchmark.py`](#computational-cost-s1-appendix-sections-3-to-5) | Tables C to F |
+
+Tables B to G and Fig A are in S1 Appendix.
+
+## Results file
+
+`results_per_recording.csv` holds the validation and test predictions behind
+the reported results, with one row per recording, model and seed (7,498 rows).
+
+| Column | Contents |
+|---|---|
+| `task` | `balloon_resection`, `peg_transfer`, `suture_knot` or `circle_cutting` |
+| `split` | `validation` or `test` |
+| `recording_id` | The LASANA file name, unchanged |
+| `model` | One code from the next table |
+| `seed` | 139, 358 or 605; `NA` for the two duration-only models |
+| `duration_s` | Left-camera recording length in seconds, as recorded for that model |
+| `annotated_grs` | Released LASANA score |
+| `predicted_grs` | Prediction on the released GRS scale. For the residual models, the final value after adding the OLS prediction. |
+
+| Model code | Model in the paper | Rows |
+|---|---|---:|
+| `full_direct` | Full-video Direct Regression | 978 |
+| `full_exemplar` | Full-video Exemplar-Relative Regression | 978 |
+| `full_fusion` | Mean Fusion + Consistency | 978 |
+| `fixed_direct` | Fixed-count Direct Regression | 978 |
+| `fixed_exemplar` | Fixed-count Exemplar-Relative Regression | 978 |
+| `residual_direct` | Duration-plus-video residual, direct | 978 |
+| `residual_exemplar` | Duration-plus-video residual, exemplar-relative | 978 |
+| `duration_ols` | Duration-only OLS | 326 |
+| `duration_spline` | Duration-only spline | 326 |
+
+The `duration_ols` rows use the OLS fit made inside the residual runs, so they
+match the baseline that the residual models correct. `duration_s` can differ
+slightly between models for the same recording. The difference is above one
+second for 3 of the 326 recordings and at most 12.05 seconds. Pandas reads the
+`NA` seeds as missing values.
 
 ## Data layout
 
@@ -98,8 +150,8 @@ fixed count and residual); `--frame-cache-root` puts them elsewhere.
 | `src/lasana_osat/engine.py` | Per-recording training/inference steps and the reference bank |
 | `src/lasana_osat/core.py` | LASANA discovery, frame caching, augmentation, loaders, metrics |
 | `src/lasana_osat/results.py` | Collects finished runs into one table / workbook |
-| `src/lasana_osat/cpu_benchmark.py` | CPU inference timing, memory and GFLOPs of trained models (Supplementary S5) |
-| `scripts/` | Launchers, `run_fixed_count.ps1`, `run_cpu_benchmark.py`, `compile_results.py`; `scripts/figures/` holds the figure scripts, `scripts/supplementary/` the fvcore operation counts (Tables S3, S4) |
+| `src/lasana_osat/cpu_benchmark.py` | CPU inference timing, memory and GFLOPs of trained models (S1 Appendix, Section 5) |
+| `scripts/` | Launchers, `run_fixed_count.ps1`, `run_cpu_benchmark.py`, `compile_results.py`; `scripts/figures/` holds the figure scripts, `scripts/supplementary/` the fvcore operation counts (S1 Appendix, Tables C and D) |
 | `tests/` | Fast checks of the paper's rules (see [Tests](#tests)) |
 
 ## Shared model and training
@@ -262,13 +314,47 @@ CCC), **Summary** (mean and standard deviation over seeds of val/test CCC, ρ,
 Pearson and MAE per method and task) and **Runs** (one row per run with its
 directory). The grid is also printed to the console.
 
-## Computational cost (Supplementary S3-S5)
+## Bootstrap and figures
+
+The two scripts in `scripts/figures/` read finished runs, all kept under one
+results folder. The first lists the prediction files it finds in a catalogue,
+and the second reads that catalogue:
+
+```bash
+python scripts/figures/discover_figure_inputs.py --results-root "RESULTS_ROOT" --output-dir "FIGURE_INPUTS"
+python scripts/figures/plot_figures_2_3.py --catalogue-csv "FIGURE_INPUTS/lasana_figure_input_catalogue.csv" --output-dir "PAPER_FIGURES"
+```
+
+Between the two commands, edit `lasana_figure_input_catalogue.csv`:
+
+1. In `input_role`, rename `absolute_fixed_count` to `absolute_control` and
+   `exemplar_fixed_count` to `exemplar_control`.
+2. Copy the 12 `fusion_consistency_full` rows (four tasks, three seeds) from
+   `lasana_discovery_candidates.csv`, matching the column names.
+3. In the four `duration_only_external` rows, set `predictions_file` to
+   `RESULTS_ROOT/duration_only/ols/<task>/predictions.csv`.
+
+For the residual versus spline comparison in Table 4, point the rows of edit 3
+to `duration_only/spline/` instead and run the second script again with a
+different `--output-dir`. Take Fig 2 from the OLS run.
+
+The output names use earlier figure numbers:
+
+| Output | In the paper |
+|---|---|
+| `Figure2_paired_bootstrap.xlsx` | Table 4, part A |
+| `DurationControl_paired_bootstrap.xlsx` | Table 4, parts B, C and D (OLS or spline, depending on edit 3) |
+| `Figure3_Duration_Residual_Comparison` | Fig 2 |
+| `Figure4_BlandAltman`, `Figure4_agreement_summary.csv` | S1 Appendix, Fig A and Table G |
+| `Figure2_Absolute_vs_Exemplar_Error_Distributions` | Not used in the paper |
+
+## Computational cost (S1 Appendix, Sections 3 to 5)
 
 All three read trained full-video Mean Fusion checkpoints (`best_model.pth`);
 run folders are found by the current name (`FullVideo_{task}_fused_seed{seed}`)
 or the earlier `ExAQA_..._PREDfused_FUSEmean_seed{seed}` name.
 
-**CPU inference benchmark (S5).** Times direct-from-video inference (decoding,
+**CPU inference benchmark (Section 5, Tables E and F).** Times direct-from-video inference (decoding,
 clip assembly, X3D-XS, head) on the CPU with the GPU hidden, records peak
 memory, and counts GFLOPs. Run the short settings sweep once per machine, then
 the benchmark:
@@ -282,14 +368,14 @@ Defaults: all four tasks, threads 1, 8 and 32, five timed trials per recording
 (median reported), and three training recordings per task (shortest, median,
 longest). Each run folder gets `cpu_inference_benchmark/`; the combined
 `cpu_inference_benchmark.xlsx`, `cpu_inference_by_length.xlsx` and
-`S5_cpu_inference.xlsx` (with a Markdown draft of the S5 text) go to
+`S5_cpu_inference.xlsx` (with a Markdown draft of the Section 5 text) go to
 `RESULTS_ROOT`. `--mode workbook` rebuilds these from saved results. For stable
 timings, plug the machine in, use a high-performance power plan and close other
 heavy programs.
 
-**Operation counts (S3, S4).** fvcore, one multiply-accumulate = one operation.
-Table S3 counts the present model at each task's clip budget K; Table S4
-compares it with released skill-assessment models, cloned at fixed commits into
+**Operation counts (Sections 3 and 4).** fvcore, one multiply-accumulate = one
+operation. `table_s3_fvcore.py` counts the present model at each task's clip
+budget K (Table C); `table_s4_fvcore.py` compares it with released skill-assessment models, cloned at fixed commits into
 `external_repos/` (needs git, internet once, and `pip install -e .[compare]`):
 
 ```bash
@@ -298,8 +384,8 @@ python scripts/supplementary/table_s4_fvcore.py --checkpoint RESULTS_ROOT/<Peg T
 ```
 
 Both write an `.xlsx` and `.csv` in the current folder (`--output` to change).
-If the CPU benchmark has run, pass its `reference_bank_cpu.pt` to S4 with
-`--reference-bank` (S3 finds it itself) to use the real reference lengths.
+If the CPU benchmark has run, pass its `reference_bank_cpu.pt` to
+`table_s4_fvcore.py` with `--reference-bank` (`table_s3_fvcore.py` finds it itself) to use the real reference lengths.
 
 ## Tests
 
@@ -310,7 +396,7 @@ changes them fails in seconds rather than after a long training run:
 |---|---|
 | `test_selection_and_metrics.py` | Smoothed-CCC checkpoint selection (initialization, 0.5 and 0 smoothing, a sequence from a real log); CCC, MAE and Pearson on known inputs |
 | `test_fixed_count_sampling.py` | One clip start per stratum, earlier-midpoint starts for evaluation and references, per-epoch random starts for training, too-short recordings rejected, 2.5-Hz grid frame count, K = ceil(median / 4) |
-| `test_duration_baselines.py` | OLS on an exact line; spline fitted on train and selected on validation, with tie-breaking; with the dataset, that OLS and spline reproduce the reported test CCCs |
+| `test_duration_baselines.py` | OLS on an exact line; spline fitted on train and selected on validation, with tie-breaking; with the dataset, that OLS and spline reproduce the expected test CCCs |
 | `test_results.py` | Result collection, seed averaging and the workbook |
 
 ```bash
@@ -319,3 +405,18 @@ python -m pytest
 
 Tests marked `lasana` need the dataset: set `LASANA_ROOT` to run them;
 otherwise they are skipped. The suite takes about 10 seconds and needs no GPU.
+
+## Licence
+
+- **Code:** MIT License, see [LICENSE](LICENSE).
+- **`results_per_recording.csv`:** Creative Commons Attribution 4.0
+  International ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+  The recording names and annotated scores in it come from the
+  [LASANA dataset](https://doi.org/10.25532/OPARA-1046) by Funke et al., also
+  released under CC BY 4.0.
+- **Third-party code:** `scripts/supplementary/table_s4_fvcore.py` rebuilds one
+  model with arguments copied from
+  [SlowFast](https://github.com/facebookresearch/SlowFast)
+  (`slowfast/models/ptv_model_builder.py`, Apache License 2.0). The other
+  compared models are downloaded from their own repositories when the script
+  runs and are not included here.
