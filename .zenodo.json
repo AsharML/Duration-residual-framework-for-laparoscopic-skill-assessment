@@ -1,0 +1,38 @@
+{
+  "title": "Code and per-recording predictions for “What video adds beyond time: A duration-residual framework for automated skill assessment in laparoscopic training”",
+  "upload_type": "software",
+  "version": "1.0.0",
+  "access_right": "open",
+  "license": "mit",
+  "description": "<p>Analysis code and per-recording validation and test predictions for the paper. The code is under the MIT License and the results file (results_per_recording.csv) is under Creative Commons Attribution 4.0 International (CC BY 4.0). LASANA videos are not included.</p>",
+  "creators": [
+    {
+      "name": "Jamal, Muhammad Ashar",
+      "affiliation": "Department of Mechanical Engineering, University of Alberta, Edmonton, Alberta, Canada"
+    },
+    {
+      "name": "Najafi, Bijan",
+      "affiliation": "Center for Advanced Surgical and Interventional Technology, Department of Surgery, David Geffen School of Medicine, University of California, Los Angeles, Los Angeles, California, United States of America"
+    },
+    {
+      "name": "Nazarahari, Milad",
+      "affiliation": "Department of Mechanical Engineering, University of Alberta; Department of Biomedical Engineering, University of Alberta; Glenrose Rehabilitation Hospital, Alberta Health Services, Edmonton, Alberta, Canada"
+    }
+  ],
+  "keywords": [
+    "surgical skill assessment",
+    "laparoscopy",
+    "surgical training",
+    "video analysis",
+    "deep learning",
+    "model evaluation"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "10.25532/OPARA-1046",
+      "relation": "isDerivedFrom",
+      "resource_type": "dataset"
+    }
+  ],
+  "language": "eng"
+}
