@@ -72,9 +72,7 @@ give 95% paired bootstrap intervals.
    `direct` preset, which restarts by default); `--run-mode evaluate` re-scores the best
    checkpoint and `--run-mode restart` trains from scratch.
 
-**Hardware.** Balloon Resection and Suture & Knot were trained on an NVIDIA
-GeForce RTX 4090, and Peg Transfer and Circle Cutting on an NVIDIA GeForce RTX
-4080-series GPU with 16 GB of memory. A neural run trains for up to 200 epochs
+**Hardware.** A neural run trains for up to 200 epochs
 (about one minute per epoch once the frames are cached) and stops after 15
 validation checks without improvement. Run one experiment at a time per GPU. A
 watchdog restarts the training process if it makes no progress for 10 minutes.
